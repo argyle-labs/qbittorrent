@@ -22,7 +22,8 @@ pub struct TempPathSync {
 }
 
 /// Point incomplete downloads at `target`, which must itself pass the
-/// placement check. The directory must already exist inside the client.
+/// placement check. The path is inside the client's filesystem, which this
+/// plugin cannot see, so its existence is not checked here.
 pub async fn sync_temp_path(
     ui: &WebUi,
     target: &str,
@@ -100,7 +101,8 @@ pub struct CategoriesSync {
 }
 
 /// Plan for the declared categories. Each consumer needs its own category, so
-/// duplicate names (case-insensitive, as qBittorrent compares them) are refused.
+/// duplicate names are refused. Names compare exactly, as qBittorrent keys its
+/// category map: `Movies` and `movies` are two categories.
 pub fn plan_categories(
     declared: &[CategorySpec],
     current: &BTreeMap<String, Category>,
@@ -110,7 +112,7 @@ pub fn plan_categories(
         if d.name.trim().is_empty() {
             bail!("category name is empty");
         }
-        if !seen.insert(d.name.to_lowercase()) {
+        if !seen.insert(d.name.as_str()) {
             bail!("category '{}' declared twice", d.name);
         }
     }
@@ -278,6 +280,30 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn category_names_compare_exactly() {
+        let spec = |n: &str| CategorySpec {
+            name: n.into(),
+            save_path: format!("/d/{n}"),
+        };
+        let mut current = BTreeMap::new();
+        current.insert(
+            "movies".to_string(),
+            Category {
+                save_path: "/d/movies".into(),
+                download_path: None,
+            },
+        );
+        let (create, update, undeclared) =
+            plan_categories(&[spec("Movies"), spec("movies")], &current).unwrap();
+        assert_eq!(
+            create.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+            ["Movies"]
+        );
+        assert!(update.is_empty() && undeclared.is_empty());
+        assert!(plan_categories(&[spec("tv"), spec("tv")], &current).is_err());
+    }
+
     #[tokio::test]
     async fn temp_path_dry_run_reports_drift_and_writes_nothing() {
         let s = server(
@@ -370,7 +396,7 @@ mod tests {
     #[test]
     fn duplicate_category_declarations_are_refused() {
         assert!(plan_categories(
-            &[spec("Radarr", "/a"), spec("radarr", "/b")],
+            &[spec("radarr", "/a"), spec("radarr", "/b")],
             &BTreeMap::new()
         )
         .is_err());
