@@ -6,12 +6,16 @@
 //! WebUI tools:
 //!   - `qbittorrent.listen_port.status`  listen/announce ports, reachability, match against an expected port
 //!   - `qbittorrent.listen_port.sync`    converge the listen or announce port on a target (dry run by default)
+//!   - `qbittorrent.temp_path.sync`      point incomplete downloads at a local path (dry run by default)
+//!   - `qbittorrent.categories.sync`     create/update declared categories (dry run by default)
+//!   - `qbittorrent.vpn.status`          whether torrent traffic is bound to the VPN interface
 //!   - `qbittorrent.temp_path.status`    whether incomplete downloads (global and per-category) land on a local path
 
 use plugin_toolkit::prelude::*;
 
 use crate::execute;
 use crate::listen_port::{self, ListenPortStatus, ListenPortSync, Mode, WebUi};
+use crate::settings::{self, CategoriesSync, CategorySpec, TempPathSync, VpnBinding};
 use crate::temp_path::{self, TempPathStatus};
 
 #[endpoint_resource(plugin = "qbittorrent")]
@@ -139,6 +143,99 @@ async fn qbittorrent_temp_path_status(
     temp_path::status(&ui, &args.network_prefixes).await
 }
 
+#[orca_struct(args)]
+pub struct TempPathSyncArgs {
+    /// Registered qbittorrent endpoint name.
+    #[arg(long)]
+    pub name: String,
+    /// Local (container-side) incomplete path, e.g. `/incomplete`. Must exist.
+    #[arg(long)]
+    pub temp_path: String,
+    /// Container path of a network-backed mount (repeatable); the target must not be under one.
+    #[arg(long = "network-prefix")]
+    #[serde(default)]
+    pub network_prefixes: Vec<String>,
+    /// Apply. Omitted, reports drift and changes nothing.
+    #[arg(long)]
+    #[serde(default)]
+    pub execute: bool,
+}
+
+/// Enable the temp path and point it at `temp_path`, refusing a target on a
+/// network mount or inside any save path. Idempotent; verifies the write.
+#[orca_tool(
+    domain = "qbittorrent",
+    verb = "temp_path.sync",
+    role = "admin",
+    execute_gated = false
+)]
+async fn qbittorrent_temp_path_sync(args: TempPathSyncArgs, ctx: &ToolCtx) -> Result<TempPathSync> {
+    execute::require_admin("qbittorrent.temp_path.sync", ctx)?;
+    let ui = connect(&args.name).await?;
+    settings::sync_temp_path(&ui, &args.temp_path, &args.network_prefixes, args.execute).await
+}
+
+#[orca_struct(args)]
+pub struct CategoriesSyncArgs {
+    /// Registered qbittorrent endpoint name.
+    #[arg(long)]
+    pub name: String,
+    /// One category per consumer, as `name=save_path` (repeatable).
+    #[arg(long = "category", value_parser = parse_category)]
+    pub categories: Vec<CategorySpec>,
+    /// Apply. Omitted, reports the plan and changes nothing.
+    #[arg(long)]
+    #[serde(default)]
+    pub execute: bool,
+}
+
+fn parse_category(s: &str) -> std::result::Result<CategorySpec, String> {
+    let (name, save_path) = s
+        .split_once('=')
+        .ok_or_else(|| format!("expected name=save_path, got `{s}`"))?;
+    Ok(CategorySpec {
+        name: name.trim().to_string(),
+        save_path: save_path.trim().to_string(),
+    })
+}
+
+/// Create missing categories and correct drifted save paths. Undeclared
+/// categories are reported, never removed. Duplicate names are refused.
+#[orca_tool(
+    domain = "qbittorrent",
+    verb = "categories.sync",
+    role = "admin",
+    execute_gated = false
+)]
+async fn qbittorrent_categories_sync(
+    args: CategoriesSyncArgs,
+    ctx: &ToolCtx,
+) -> Result<CategoriesSync> {
+    execute::require_admin("qbittorrent.categories.sync", ctx)?;
+    let ui = connect(&args.name).await?;
+    settings::sync_categories(&ui, &args.categories, args.execute).await
+}
+
+#[orca_struct(args)]
+pub struct VpnStatusArgs {
+    /// Registered qbittorrent endpoint name.
+    #[arg(long)]
+    pub name: String,
+    /// Interface torrent traffic must be bound to, e.g. `tun0`. Omitted, any
+    /// tun/wg/tap/ppp-style interface passes.
+    #[arg(long)]
+    #[serde(default)]
+    pub expected_interface: Option<String>,
+}
+
+/// Report whether qBittorrent is bound to the VPN interface, which keeps
+/// torrent traffic off the default route when the tunnel drops. Read-only.
+#[orca_tool(domain = "qbittorrent", verb = "vpn.status", role = "any")]
+async fn qbittorrent_vpn_status(args: VpnStatusArgs, _ctx: &ToolCtx) -> Result<VpnBinding> {
+    let ui = connect(&args.name).await?;
+    settings::vpn_binding(&ui, args.expected_interface.as_deref()).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,5 +339,44 @@ mod tests {
         assert_eq!(s.temp_path, "/incomplete");
         assert_eq!(s.problems.len(), 1, "{:?}", s.problems);
         assert!(s.problems[0].starts_with("category 'radarr' download path"));
+    }
+
+    #[tokio::test]
+    async fn mutating_settings_tools_refuse_non_admins() {
+        let err = qbittorrent_temp_path_sync(
+            TempPathSyncArgs {
+                name: "dl".into(),
+                temp_path: "/incomplete".into(),
+                network_prefixes: vec![],
+                execute: false,
+            },
+            &ctx(),
+        )
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("no caller identity"), "{err}");
+        let err = qbittorrent_categories_sync(
+            CategoriesSyncArgs {
+                name: "dl".into(),
+                categories: vec![],
+                execute: false,
+            },
+            &ctx(),
+        )
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("no caller identity"), "{err}");
+    }
+
+    #[test]
+    fn category_arg_parses_name_and_path() {
+        assert_eq!(
+            parse_category("radarr-4k=/data/4k").unwrap(),
+            CategorySpec {
+                name: "radarr-4k".into(),
+                save_path: "/data/4k".into()
+            }
+        );
+        assert!(parse_category("nopath").is_err());
     }
 }

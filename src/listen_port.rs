@@ -121,6 +121,16 @@ impl WebUi {
         resp.json().map_err(|e| anyhow!("decode {path}: {e}"))
     }
 
+    pub(crate) async fn post_form(&self, path: &str, form: Vec<(String, String)>) -> Result<()> {
+        self.send(
+            self.http.post(format!("{}{path}", self.base)).form(form),
+            "POST",
+            path,
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn preferences(&self) -> Result<Preferences> {
         self.get("/api/v2/app/preferences").await
     }
