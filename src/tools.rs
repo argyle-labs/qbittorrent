@@ -148,7 +148,7 @@ pub struct TempPathSyncArgs {
     /// Registered qbittorrent endpoint name.
     #[arg(long)]
     pub name: String,
-    /// Local (container-side) incomplete path, e.g. `/incomplete`. Must exist.
+    /// Local (container-side) incomplete path, e.g. `/incomplete`.
     #[arg(long)]
     pub temp_path: String,
     /// Container path of a network-backed mount (repeatable); the target must not be under one.
