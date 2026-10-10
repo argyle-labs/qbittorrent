@@ -297,11 +297,11 @@ mod tests {
     async fn temp_path_refuses_an_unsafe_target() {
         let s = server(
             json!({"save_path": "/downloads", "temp_path": "", "temp_path_enabled": false}),
-            json!({"tv": {"name": "tv", "savePath": "/media/tv"}}),
+            json!({"tv": {"name": "tv", "savePath": "/media/tv"}, "m": {"name": "m", "savePath": "movies"}}),
         )
         .await;
         let ui = WebUi::login(&s.uri(), "a", "p").await.unwrap();
-        for target in ["/downloads/inc", "/media/tv/inc"] {
+        for target in ["/downloads/inc", "/media/tv/inc", "/downloads/movies/inc"] {
             assert!(
                 sync_temp_path(&ui, target, &[], true).await.is_err(),
                 "{target}"
