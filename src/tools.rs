@@ -14,7 +14,6 @@
 use plugin_toolkit::prelude::*;
 
 use crate::categories::{self, CategoriesStatus, CategoriesSync};
-use crate::execute;
 use crate::listen_port::{self, ListenPortStatus, ListenPortSync, Mode, WebUi};
 use crate::temp_path::{self, TempPathStatus, TempPathSync};
 
@@ -109,7 +108,7 @@ async fn qbittorrent_listen_port_sync(
     ctx: &ToolCtx,
 ) -> Result<ListenPortSync> {
     const TOOL: &str = "qbittorrent.listen_port.sync";
-    execute::require_admin(TOOL, ctx)?;
+    require_admin(TOOL, ctx)?;
     let target = listen_port::target_port(args.port, args.port_file.as_deref())?;
     let ui = connect(&args.name).await?;
     listen_port::sync(&ui, args.mode, target, args.execute).await
@@ -168,7 +167,7 @@ pub struct TempPathSyncArgs {
     execute_gated = false
 )]
 async fn qbittorrent_temp_path_sync(args: TempPathSyncArgs, ctx: &ToolCtx) -> Result<TempPathSync> {
-    execute::require_admin("qbittorrent.temp_path.sync", ctx)?;
+    require_admin("qbittorrent.temp_path.sync", ctx)?;
     let ui = connect(&args.name).await?;
     temp_path::sync(&ui, &args.temp_path, &args.network_prefixes, args.dry_run).await
 }
@@ -226,7 +225,7 @@ async fn qbittorrent_categories_sync(
     args: CategoriesSyncArgs,
     ctx: &ToolCtx,
 ) -> Result<CategoriesSync> {
-    execute::require_admin("qbittorrent.categories.sync", ctx)?;
+    require_admin("qbittorrent.categories.sync", ctx)?;
     let desired = categories::parse_desired(&args.categories)?;
     let ui = connect(&args.name).await?;
     categories::sync(&ui, &desired, args.dry_run).await
