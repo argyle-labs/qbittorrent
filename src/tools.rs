@@ -267,8 +267,8 @@ mod tests {
             can_mutate: true,
         };
         for (ctx, want) in [
-            (ctx(), "no caller identity"),
-            (ctx().with_auth(user), "requires role 'admin'"),
+            (ctx(), "permission denied (ref "),
+            (ctx().with_auth(user), "permission denied (ref "),
         ] {
             let args = ListenPortSyncArgs {
                 name: "dl".into(),
