@@ -35,28 +35,28 @@ async fn connect(name: &str) -> Result<WebUi> {
 
 #[orca_struct(args)]
 pub struct ListenPortStatusArgs {
-    /// Registered qbittorrent endpoint name.
+    #[orca(description = "Registered qbittorrent endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Which port `expected_port` is compared with: `announce` (reported to
-    /// trackers) or `listen`.
+    #[orca(
+        description = "Which port `expected_port` is compared with: `announce` (reported to trackers) or `listen`."
+    )]
     #[arg(long, value_enum, default_value_t = Mode::Announce)]
     #[serde(default)]
     pub mode: Mode,
-    /// Port the selected mode should carry. Omitted, `matches` is absent.
+    #[orca(description = "Port the selected mode should carry. Omitted, `matches` is absent.")]
     #[arg(long)]
     #[serde(default)]
     pub expected_port: Option<u16>,
 }
 
-/// Read qBittorrent's BitTorrent listen and announce ports, libtorrent version
-/// and whether `announce_port` takes effect, connection status
-/// (`connected`/`firewalled`/`disconnected`), and whether the selected mode's
-/// port matches `expected_port`. In listen mode on libtorrent before 2.0.11,
-/// `leftover_announce_port` reports a non-zero `announce_port` that trackers do
-/// not hear yet: `matches` stays true, but `listen_port.sync` still clears it
-/// because it takes effect once qBittorrent is upgraded.
-#[orca_tool(domain = "qbittorrent", verb = "listen_port.status", role = "any")]
+#[orca_tool(
+    id = "01a267fc-38a0-7b51-b114-d5d1dde87de9",
+    domain = "qbittorrent",
+    verb = "listen_port.status",
+    role = "any",
+    description = "Read qBittorrent's BitTorrent listen and announce ports, libtorrent version and whether `announce_port` takes effect, connection status (`connected`/`firewalled`/`disconnected`), and whether the selected mode's port matches `expected_port`. In listen mode on libtorrent before 2.0.11, `leftover_announce_port` reports a non-zero `announce_port` that trackers do not hear yet: `matches` stays true, but `listen_port.sync` still clears it because it takes effect once qBittorrent is upgraded."
+)]
 async fn qbittorrent_listen_port_status(
     args: ListenPortStatusArgs,
     _ctx: &ToolCtx,
@@ -67,37 +67,36 @@ async fn qbittorrent_listen_port_status(
 
 #[orca_struct(args)]
 pub struct ListenPortSyncArgs {
-    /// Registered qbittorrent endpoint name.
+    #[orca(description = "Registered qbittorrent endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// `announce` sets the port reported to trackers and leaves the listen port
-    /// alone (a NAT maps the VPN port onto it); `listen` sets the listen port.
+    #[orca(
+        description = "`announce` sets the port reported to trackers and leaves the listen port alone (a NAT maps the VPN port onto it); `listen` sets the listen port."
+    )]
     #[arg(long, value_enum, default_value_t = Mode::Announce)]
     #[serde(default)]
     pub mode: Mode,
-    /// Target port, normally the VPN forwarded port. Exclusive with
-    /// `port_file`.
+    #[orca(
+        description = "Target port, normally the VPN forwarded port. Exclusive with `port_file`."
+    )]
     #[arg(long)]
     #[serde(default)]
     pub port: Option<u16>,
-    /// File holding the port, read on the host running this plugin, e.g.
-    /// gluetun's `forwarded_port` with `--mode listen` (gluetun forwards the
-    /// port unmapped). Exclusive with `port`.
+    #[orca(
+        description = "File holding the port, read on the host running this plugin, e.g. gluetun's `forwarded_port` with `--mode listen` (gluetun forwards the port unmapped). Exclusive with `port`."
+    )]
     #[arg(long)]
     #[serde(default)]
     pub port_file: Option<String>,
-    /// Apply. Omitted, reports drift and changes nothing.
+    #[orca(description = "Apply. Omitted, reports drift and changes nothing.")]
     #[arg(long)]
     #[serde(default)]
     pub execute: bool,
 }
 
-/// **Sync the port**: in `announce` mode (default) set the port reported to
-/// trackers (`announce_port`, qBittorrent 5.1+ built on libtorrent 2.0.11+);
-/// in `listen` mode set the listen port and reset `announce_port` to `0`.
-/// `random_port` counts as drift in both. Idempotent; writes only on drift.
-/// Without `execute`, reports drift and any refusal, and changes nothing.
 #[orca_tool(
+    id = "01a267fc-38a0-7e65-aa56-43a94744e1e2",
+    description = "**Sync the port**: in `announce` mode (default) set the port reported to trackers (`announce_port`, qBittorrent 5.1+ built on libtorrent 2.0.11+); in `listen` mode set the listen port and reset `announce_port` to `0`. `random_port` counts as drift in both. Idempotent; writes only on drift. Without `execute`, reports drift and any refusal, and changes nothing.",
     domain = "qbittorrent",
     verb = "listen_port.sync",
     role = "admin",
@@ -116,19 +115,24 @@ async fn qbittorrent_listen_port_sync(
 
 #[orca_struct(args)]
 pub struct TempPathStatusArgs {
-    /// Registered qbittorrent endpoint name.
+    #[orca(description = "Registered qbittorrent endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Container path of a network-backed mount (repeatable), e.g. `/downloads`.
+    #[orca(
+        description = "Container path of a network-backed mount (repeatable), e.g. `/downloads`."
+    )]
     #[arg(long = "network-prefix")]
     #[serde(default)]
     pub network_prefixes: Vec<String>,
 }
 
-/// Report whether incomplete torrents are written to a local temp path. Flags a
-/// disabled temp path, one under a `network_prefixes` mount, or one inside the
-/// save path.
-#[orca_tool(domain = "qbittorrent", verb = "temp_path.status", role = "any")]
+#[orca_tool(
+    id = "01a267fc-38a0-7cec-8d82-7497f43f86cf",
+    domain = "qbittorrent",
+    verb = "temp_path.status",
+    role = "any",
+    description = "Report whether incomplete torrents are written to a local temp path. Flags a disabled temp path, one under a `network_prefixes` mount, or one inside the save path."
+)]
 async fn qbittorrent_temp_path_status(
     args: TempPathStatusArgs,
     _ctx: &ToolCtx,
@@ -139,28 +143,27 @@ async fn qbittorrent_temp_path_status(
 
 #[orca_struct(args)]
 pub struct TempPathSyncArgs {
-    /// Registered qbittorrent endpoint name.
+    #[orca(description = "Registered qbittorrent endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Container path for incomplete downloads, backed by a local volume.
+    #[orca(description = "Container path for incomplete downloads, backed by a local volume.")]
     #[arg(long)]
     pub temp_path: String,
-    /// Container path of a network-backed mount (repeatable); a target under
-    /// one is refused.
+    #[orca(
+        description = "Container path of a network-backed mount (repeatable); a target under one is refused."
+    )]
     #[arg(long = "network-prefix")]
     #[serde(default)]
     pub network_prefixes: Vec<String>,
-    /// Report drift and change nothing.
+    #[orca(description = "Report drift and change nothing.")]
     #[arg(long)]
     #[serde(default)]
     pub dry_run: bool,
 }
 
-/// **Remediation.** Set the global incomplete path (`temp_path`) to a local
-/// directory and enable it through the WebUI API, so in-progress torrents stop
-/// writing to the network share. The volume behind `temp_path` must already be
-/// mounted into the container. Idempotent; writes only on drift.
 #[orca_tool(
+    id = "01a267fc-38a0-7d8a-9f57-950c4769b6a5",
+    description = "**Remediation.** Set the global incomplete path (`temp_path`) to a local directory and enable it through the WebUI API, so in-progress torrents stop writing to the network share. The volume behind `temp_path` must already be mounted into the container. Idempotent; writes only on drift.",
     domain = "qbittorrent",
     verb = "temp_path.sync",
     role = "admin",
@@ -174,20 +177,24 @@ async fn qbittorrent_temp_path_sync(args: TempPathSyncArgs, ctx: &ToolCtx) -> Re
 
 #[orca_struct(args)]
 pub struct CategoriesStatusArgs {
-    /// Registered qbittorrent endpoint name.
+    #[orca(description = "Registered qbittorrent endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Desired category as `name=save_path` (repeatable); a relative save path
-    /// resolves against the default save path.
+    #[orca(
+        description = "Desired category as `name=save_path` (repeatable); a relative save path resolves against the default save path."
+    )]
     #[arg(long = "category")]
     #[serde(default)]
     pub categories: Vec<String>,
 }
 
-/// Compare the desired category set with the client: missing categories,
-/// wrong save paths, categories not in the set, and categories sharing a save
-/// path (two consumers on one category steal each other's grabs).
-#[orca_tool(domain = "qbittorrent", verb = "categories.status", role = "any")]
+#[orca_tool(
+    id = "01a267fc-38a0-72e0-b13c-f653b367daef",
+    domain = "qbittorrent",
+    verb = "categories.status",
+    role = "any",
+    description = "Compare the desired category set with the client: missing categories, wrong save paths, categories not in the set, and categories sharing a save path (two consumers on one category steal each other's grabs)."
+)]
 async fn qbittorrent_categories_status(
     args: CategoriesStatusArgs,
     _ctx: &ToolCtx,
@@ -199,23 +206,22 @@ async fn qbittorrent_categories_status(
 
 #[orca_struct(args)]
 pub struct CategoriesSyncArgs {
-    /// Registered qbittorrent endpoint name.
+    #[orca(description = "Registered qbittorrent endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Desired category as `name=save_path` (repeatable).
+    #[orca(description = "Desired category as `name=save_path` (repeatable).")]
     #[arg(long = "category")]
     #[serde(default)]
     pub categories: Vec<String>,
-    /// Report drift and change nothing.
+    #[orca(description = "Report drift and change nothing.")]
     #[arg(long)]
     #[serde(default)]
     pub dry_run: bool,
 }
 
-/// **Remediation.** Create missing categories and correct save paths through
-/// the WebUI API. Categories outside the set are never removed; shared save
-/// paths are reported only. Idempotent; writes only on drift.
 #[orca_tool(
+    id = "01a267fc-38a0-72e3-aa63-aee949a0cbcb",
+    description = "**Remediation.** Create missing categories and correct save paths through the WebUI API. Categories outside the set are never removed; shared save paths are reported only. Idempotent; writes only on drift.",
     domain = "qbittorrent",
     verb = "categories.sync",
     role = "admin",

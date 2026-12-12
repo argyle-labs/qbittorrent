@@ -18,15 +18,16 @@ pub struct WebUi {
     cookie: Option<String>,
 }
 
-/// Which preference carries the target port.
 #[orca_struct(args)]
+#[orca(description = "Which preference carries the target port.")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
-    /// `listen_port`: the port qBittorrent binds.
+    #[orca(description = "`listen_port`: the port qBittorrent binds.")]
     Listen,
-    /// `announce_port`: the port reported to trackers; the listen port is left
-    /// alone.
+    #[orca(
+        description = "`announce_port`: the port reported to trackers; the listen port is left alone."
+    )]
     #[default]
     Announce,
 }
@@ -272,25 +273,28 @@ fn leftover_announce_port(prefs: &Preferences, listen_port: u16) -> Option<u16> 
 pub struct ListenPortStatus {
     pub mode: Mode,
     pub listen_port: u16,
-    /// Absent before qBittorrent 5.1. `0` reports the listen port.
+    #[orca(description = "Absent before qBittorrent 5.1. `0` reports the listen port.")]
     pub announce_port: Option<u16>,
     pub random_port: bool,
     pub upnp: bool,
-    /// libtorrent version qBittorrent was built against.
+    #[orca(description = "libtorrent version qBittorrent was built against.")]
     pub libtorrent: String,
-    /// Whether `announce_port` reaches trackers: the preference exists and
-    /// libtorrent is 2.0.11+.
+    #[orca(
+        description = "Whether `announce_port` reaches trackers: the preference exists and libtorrent is 2.0.11+."
+    )]
     pub announce_effective: bool,
-    /// `connected`, `firewalled` (no inbound peers reached it), or `disconnected`.
+    #[orca(
+        description = "`connected`, `firewalled` (no inbound peers reached it), or `disconnected`."
+    )]
     pub connection_status: String,
     pub expected_port: Option<u16>,
-    /// Whether the selected mode's port equals `expected_port` with
-    /// `random_port` off. Absent without `expected_port`, or in announce mode
-    /// when `announce_effective` is false.
+    #[orca(
+        description = "Whether the selected mode's port equals `expected_port` with `random_port` off. Absent without `expected_port`, or in announce mode when `announce_effective` is false."
+    )]
     pub matches: Option<bool>,
-    /// Listen mode only: a non-zero `announce_port` that has no effect on this
-    /// libtorrent but takes over once qBittorrent is upgraded. `matches`
-    /// ignores it; `listen_port.sync --execute` clears it.
+    #[orca(
+        description = "Listen mode only: a non-zero `announce_port` that has no effect on this libtorrent but takes over once qBittorrent is upgraded. `matches` ignores it; `listen_port.sync --execute` clears it."
+    )]
     pub leftover_announce_port: Option<u16>,
 }
 
@@ -336,18 +340,18 @@ pub async fn status(
 pub struct ListenPortSync {
     pub mode: Mode,
     pub target_port: u16,
-    /// Listen port before this call.
+    #[orca(description = "Listen port before this call.")]
     pub listen_port: u16,
-    /// Announce port before this call.
+    #[orca(description = "Announce port before this call.")]
     pub announce_port: Option<u16>,
     pub random_port: bool,
-    /// False whenever `blocked` is set.
+    #[orca(description = "False whenever `blocked` is set.")]
     pub in_sync: bool,
-    /// Why announce mode cannot converge: no `announce_port` preference,
-    /// libtorrent before 2.0.11, or `random_port` on. A dry run reports it;
-    /// `execute` fails with the same text.
+    #[orca(
+        description = "Why announce mode cannot converge: no `announce_port` preference, libtorrent before 2.0.11, or `random_port` on. A dry run reports it; `execute` fails with the same text."
+    )]
     pub blocked: Option<String>,
-    /// True only when this call wrote the port; a dry run never does.
+    #[orca(description = "True only when this call wrote the port; a dry run never does.")]
     pub changed: bool,
     pub dry_run: bool,
 }

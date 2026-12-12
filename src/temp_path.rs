@@ -37,7 +37,7 @@ pub struct TempPathStatus {
     pub save_path: String,
     pub temp_path: String,
     pub temp_path_enabled: bool,
-    /// Whether incomplete downloads land on a local path for every category.
+    #[orca(description = "Whether incomplete downloads land on a local path for every category.")]
     pub ok: bool,
     pub problems: Vec<String>,
 }
@@ -177,11 +177,11 @@ pub async fn status(ui: &WebUi, network_prefixes: &[String]) -> Result<TempPathS
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TempPathSync {
     pub target: String,
-    /// Global temp path before this call.
+    #[orca(description = "Global temp path before this call.")]
     pub temp_path: String,
     pub temp_path_enabled: bool,
     pub in_sync: bool,
-    /// True only when this call wrote preferences; a dry run never does.
+    #[orca(description = "True only when this call wrote preferences; a dry run never does.")]
     pub changed: bool,
     pub dry_run: bool,
 }
