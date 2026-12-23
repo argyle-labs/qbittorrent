@@ -240,7 +240,7 @@ async fn qbittorrent_categories_sync(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plugin_toolkit::contract::config::{Config, Model, Ports};
+    use plugin_toolkit::contract::config::Config;
     use plugin_toolkit::contract::CallerIdentity;
     use std::sync::{Arc, OnceLock};
 
@@ -249,19 +249,7 @@ mod tests {
     fn ctx() -> ToolCtx {
         static HOME: OnceLock<tempfile::TempDir> = OnceLock::new();
         let home = HOME.get_or_init(|| tempfile::tempdir().unwrap()).path();
-        ToolCtx::new(Arc::new(Config {
-            anthropic_api_key: None,
-            lmstudio_url: String::new(),
-            ollama_url: String::new(),
-            default_model: Model::LMStudio {
-                id: String::new(),
-                url: String::new(),
-            },
-            app_dir: home.to_path_buf(),
-            memory_root: home.to_path_buf(),
-            db_path: home.join("orca.db"),
-            ports: Ports::default(),
-        }))
+        ToolCtx::new(Arc::new(Config::under(home)))
     }
 
     #[tokio::test]

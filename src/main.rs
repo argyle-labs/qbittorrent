@@ -17,5 +17,5 @@ fn main() -> plugin_toolkit::anyhow::Result<()> {
         .version(env!("CARGO_PKG_VERSION"))
         .service(QbittorrentBackend::new("qbittorrent"))
         .tools(["qbittorrent."])
-        .serve(&plugin_toolkit::tool_registry::INVENTORY_DISPATCHER)
+        .serve()
 }
