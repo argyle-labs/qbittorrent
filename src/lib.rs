@@ -11,9 +11,7 @@ pub mod listen_port;
 pub mod temp_path;
 pub mod tools;
 
-use plugin_toolkit::service::{
-    BoxFuture, Routes, Runtime, ServiceBackend, ServiceError, ServiceStatus, WorkloadSpec,
-};
+use plugin_toolkit::service::{Runtime, ServiceBackend};
 
 /// qbittorrent backend. Holds only the provider name; per-instance endpoint/creds
 /// come from the instance + `Routes` the generic `service.*` tools hand each op.
@@ -34,7 +32,7 @@ impl ServiceBackend for QbittorrentBackend {
     }
 
     /// Runtimes qbittorrent can be placed on. `service.deploy` hands the
-    /// `workload_spec` below to a matching deploy target — this backend never
+    /// `workload_spec` to a matching deploy target — this backend never
     /// drives pct/docker itself (that mechanic lives in the deploy-target domain).
     fn runtimes(&self) -> Vec<Runtime> {
         vec![Runtime::Docker, Runtime::Podman, Runtime::Lxc, Runtime::Vm]
@@ -50,37 +48,6 @@ impl ServiceBackend for QbittorrentBackend {
     /// here; those are inherited from ServiceBackend's defaults.
     fn data_paths(&self) -> Vec<String> {
         vec!["/config".to_string()]
-    }
-
-    fn workload_spec<'a>(
-        &'a self,
-        _runtime: Runtime,
-        _instance: &'a str,
-        _routes: &'a Routes,
-    ) -> BoxFuture<'a, Result<WorkloadSpec, ServiceError>> {
-        // TODO: describe the qbittorrent workload (image/template, ports, mounts,
-        // env) for the chosen runtime. The deploy target turns this into a
-        // compose service / LXC config / VM. See deploy-target::WorkloadSpec.
-        Box::pin(async move { Err(ServiceError::unimplemented("qbittorrent.workload_spec")) })
-    }
-
-    fn configure<'a>(
-        &'a self,
-        _instance: &'a str,
-        _routes: &'a Routes,
-        _config: &'a str,
-    ) -> BoxFuture<'a, Result<(), ServiceError>> {
-        // TODO: apply qbittorrent-specific config idempotently.
-        Box::pin(async move { Err(ServiceError::unimplemented("qbittorrent.configure")) })
-    }
-
-    fn status<'a>(
-        &'a self,
-        _instance: &'a str,
-        _routes: &'a Routes,
-    ) -> BoxFuture<'a, Result<ServiceStatus, ServiceError>> {
-        // TODO: real health/diagnostics.
-        Box::pin(async move { Err(ServiceError::unimplemented("qbittorrent.status")) })
     }
 }
 
