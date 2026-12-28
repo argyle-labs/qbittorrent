@@ -18,9 +18,8 @@ pub struct WebUi {
     cookie: Option<String>,
 }
 
-#[orca_struct(args)]
+#[orca_struct(args, eq, copy, default)]
 #[orca(description = "Which preference carries the target port.")]
-#[derive(Copy, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     #[orca(description = "`listen_port`: the port qBittorrent binds.")]
@@ -268,8 +267,7 @@ fn leftover_announce_port(prefs: &Preferences, listen_port: u16) -> Option<u16> 
     prefs.announce_port.filter(|&a| a != 0 && a != listen_port)
 }
 
-#[orca_struct]
-#[derive(PartialEq, Eq)]
+#[orca_struct(eq)]
 pub struct ListenPortStatus {
     pub mode: Mode,
     pub listen_port: u16,
@@ -335,8 +333,7 @@ pub async fn status(
     })
 }
 
-#[orca_struct]
-#[derive(PartialEq, Eq)]
+#[orca_struct(eq)]
 pub struct ListenPortSync {
     pub mode: Mode,
     pub target_port: u16,

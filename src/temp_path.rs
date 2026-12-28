@@ -31,8 +31,7 @@ pub struct Category {
     pub download_path: Option<plugin_toolkit::serde_json::Value>,
 }
 
-#[orca_struct]
-#[derive(PartialEq, Eq)]
+#[orca_struct(eq)]
 pub struct TempPathStatus {
     pub save_path: String,
     pub temp_path: String,
@@ -173,8 +172,7 @@ pub async fn status(ui: &WebUi, network_prefixes: &[String]) -> Result<TempPathS
     Ok(assess(prefs, &categories, network_prefixes))
 }
 
-#[orca_struct]
-#[derive(PartialEq, Eq)]
+#[orca_struct(eq)]
 pub struct TempPathSync {
     pub target: String,
     #[orca(description = "Global temp path before this call.")]
