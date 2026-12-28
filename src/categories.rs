@@ -33,7 +33,7 @@ pub fn parse_desired(specs: &[String]) -> Result<Vec<Desired>> {
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct CategoryDrift {
     pub name: String,
     pub want_save_path: String,
@@ -41,7 +41,7 @@ pub struct CategoryDrift {
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct CategoriesStatus {
     pub missing: Vec<CategoryDrift>,
     pub mismatched: Vec<CategoryDrift>,
@@ -125,7 +125,7 @@ pub async fn status(ui: &WebUi, desired: &[Desired]) -> Result<CategoriesStatus>
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct CategoriesSync {
     pub before: CategoriesStatus,
     pub created: Vec<String>,

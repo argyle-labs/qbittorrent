@@ -20,7 +20,7 @@ pub struct WebUi {
 
 #[orca_struct(args)]
 #[orca(description = "Which preference carries the target port.")]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Copy, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     #[orca(description = "`listen_port`: the port qBittorrent binds.")]
@@ -269,7 +269,7 @@ fn leftover_announce_port(prefs: &Preferences, listen_port: u16) -> Option<u16> 
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct ListenPortStatus {
     pub mode: Mode,
     pub listen_port: u16,
@@ -336,7 +336,7 @@ pub async fn status(
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct ListenPortSync {
     pub mode: Mode,
     pub target_port: u16,

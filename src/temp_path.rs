@@ -32,7 +32,7 @@ pub struct Category {
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct TempPathStatus {
     pub save_path: String,
     pub temp_path: String,
@@ -174,7 +174,7 @@ pub async fn status(ui: &WebUi, network_prefixes: &[String]) -> Result<TempPathS
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct TempPathSync {
     pub target: String,
     #[orca(description = "Global temp path before this call.")]
