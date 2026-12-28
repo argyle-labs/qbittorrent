@@ -14,7 +14,6 @@ use qbittorrent::tools as _;
 
 fn main() -> plugin_toolkit::anyhow::Result<()> {
     Plugin::named("qbittorrent")
-        .version(env!("CARGO_PKG_VERSION"))
         .service(QbittorrentBackend::new("qbittorrent"))
         .tools(["qbittorrent."])
         .serve()
