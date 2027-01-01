@@ -1,20 +1,14 @@
-//! Dynamic (subprocess) entrypoint for the qbittorrent plugin.
-//!
-//! Serves this plugin over the orca socket via the typed `Plugin` builder.
-//! The plugin is a `[[bin]]`, owns no runtime, and reaches orca only through
-//! the socket. Advertises the `service` backend and the `qbittorrent.` tools.
 plugin_toolkit::instrument::bootstrap!();
-use plugin_toolkit::plugin::Plugin;
-use qbittorrent::QbittorrentBackend;
+use plugin_toolkit::plugin::PluginServer;
 
-// The builder does not force-link the lib, and without this the linker drops
-// every `#[orca_tool]` / `#[endpoint_resource]` registration.
 #[allow(unused_imports)]
 use qbittorrent::tools as _;
 
 fn main() -> plugin_toolkit::anyhow::Result<()> {
-    Plugin::named("qbittorrent")
-        .service(QbittorrentBackend::new("qbittorrent"))
+    PluginServer::named("qbittorrent", plugin_toolkit::plugin_version!())
+        .service(qbittorrent::QbittorrentBackend::new("qbittorrent"))
+        .download(qbittorrent::download::QbDownload)
+        .instance_config::<qbittorrent::instance::QbittorrentInstance>()
         .tools(["qbittorrent."])
         .serve()
 }

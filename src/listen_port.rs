@@ -1,26 +1,21 @@
-//! BitTorrent listen and announce ports over the qBittorrent WebUI API
-//! (`/api/v2`).
-//!
-//! The target port is supplied by the caller. Behind a fixed NAT mapping such
-//! as `PIA-PF-port -> host:6881` the listen port stays `6881` and the PIA port
-//! goes to `announce_port`, the port reported to trackers ([`Mode::Announce`]).
-//! When inbound traffic reaches the client unmapped, the PIA port is the
-//! listen port itself ([`Mode::Listen`]).
-
 use plugin_toolkit::http::{Client as HttpClient, HttpError, RequestBuilder, Response};
 use plugin_toolkit::prelude::*;
 use plugin_toolkit::serde_json;
 
-/// An authenticated WebUI session.
 pub struct WebUi {
     http: HttpClient,
     base: String,
     cookie: Option<String>,
 }
 
-#[orca_struct(args, eq, copy, default)]
-#[orca(description = "Which preference carries the target port.")]
-#[serde(rename_all = "lowercase")]
+#[orca::object(
+    args,
+    eq,
+    copy,
+    default,
+    rename_all = "lowercase",
+    description = "Which preference carries the target port."
+)]
 pub enum Mode {
     #[orca(description = "`listen_port`: the port qBittorrent binds.")]
     Listen,
@@ -35,20 +30,15 @@ pub enum Mode {
 #[serde(crate = "plugin_toolkit::serde")]
 pub struct Preferences {
     pub listen_port: u16,
-    /// Deprecated; reports `listen_port == 0`, where libtorrent binds an
-    /// ephemeral port.
     #[serde(default)]
     pub random_port: bool,
     #[serde(default)]
     pub upnp: bool,
-    /// Absent before qBittorrent 5.1. `0` reports the listen port.
     #[serde(default)]
     pub announce_port: Option<u16>,
 }
 
 impl Preferences {
-    /// The port trackers are told, or `None` when the client has no
-    /// `announce_port` preference.
     pub fn reported_port(&self) -> Option<u16> {
         self.announce_port
             .map(|p| if p == 0 { self.listen_port } else { p })
@@ -71,8 +61,6 @@ impl WebUi {
     pub async fn login(base_url: &str, username: &str, password: &str) -> Result<Self> {
         let base = base_url.trim_end_matches('/').to_string();
         let http = HttpClient::new();
-        // qBittorrent's CSRF check rejects requests whose Referer/Origin does
-        // not match the WebUI host.
         let resp = http
             .post(format!("{base}/api/v2/auth/login"))
             .header("Referer", base.clone())
@@ -86,7 +74,6 @@ impl WebUi {
         if resp.text().trim() != "Ok." {
             bail!("qbittorrent login rejected: check the endpoint's username/password");
         }
-        // No cookie means the WebUI bypasses auth for this client's subnet.
         let cookie = resp
             .headers
             .get("set-cookie")
@@ -125,21 +112,16 @@ impl WebUi {
         self.get("/api/v2/app/preferences").await
     }
 
-    /// `connected`, `firewalled` (no inbound peers reached it), or `disconnected`.
     pub async fn connection_status(&self) -> Result<String> {
         let info: TransferInfo = self.get("/api/v2/transfer/info").await?;
         Ok(info.connection_status)
     }
 
-    /// The libtorrent version qBittorrent was built against, e.g. `2.0.11.0`.
     pub async fn libtorrent_version(&self) -> Result<String> {
         let info: BuildInfo = self.get("/api/v2/app/buildInfo").await?;
         Ok(info.libtorrent)
     }
 
-    /// In listen mode `clear_announce` also resets `announce_port` to `0`, so
-    /// a stale value cannot override what trackers are told. Pass it only when
-    /// the client has the preference.
     pub async fn set_port(&self, mode: Mode, port: u16, clear_announce: bool) -> Result<()> {
         let prefs = match mode {
             Mode::Listen if clear_announce => serde_json::json!({
@@ -161,7 +143,6 @@ impl WebUi {
         Ok(())
     }
 
-    /// Partial update: keys absent from `prefs` keep their values.
     pub(crate) async fn set_preferences(&self, prefs: &serde_json::Value) -> Result<()> {
         let path = "/api/v2/app/setPreferences";
         self.send(
@@ -176,8 +157,6 @@ impl WebUi {
     }
 }
 
-/// The port to converge on: exactly one of an explicit port or a file holding
-/// it (gluetun-style `forwarded_port`, read on the host running this plugin).
 pub fn target_port(port: Option<u16>, port_file: Option<&str>) -> Result<u16> {
     match (port, port_file) {
         (Some(p), None) => valid_port(p).ok_or_else(|| anyhow!("port must be 1-65535")),
@@ -199,12 +178,8 @@ fn valid_port(p: u16) -> Option<u16> {
     (p != 0).then_some(p)
 }
 
-/// qBittorrent applies `announce_port` only when built against libtorrent
-/// 2.0.11+; on older builds it saves and reads back but has no effect.
 const MIN_ANNOUNCE_LIBTORRENT: (u32, u32, u32) = (2, 0, 11);
 
-/// Whether a libtorrent version string (`2.0.11.0`) supports `announce_port`.
-/// Unparseable versions count as unsupported.
 pub fn libtorrent_supports_announce(version: &str) -> bool {
     let mut parts = version.trim().split('.').map(|p| p.parse::<u32>().ok());
     match (parts.next(), parts.next(), parts.next()) {
@@ -219,12 +194,10 @@ const NO_ANNOUNCE_PORT: &str = "this qBittorrent has no announce_port preference
 const ANNOUNCE_RANDOM_PORT: &str = "random_port is on, so the listen port is not fixed; run \
      mode=listen with the NAT's internal port first";
 
-/// Whether `announce_port` reaches trackers on this client.
 fn announce_effective(prefs: &Preferences, libtorrent: &str) -> bool {
     prefs.announce_port.is_some() && libtorrent_supports_announce(libtorrent)
 }
 
-/// Why announce mode cannot converge on this client, or `None` when it can.
 fn announce_blocked(prefs: &Preferences, libtorrent: &str) -> Option<String> {
     if prefs.announce_port.is_none() {
         return Some(NO_ANNOUNCE_PORT.to_string());
@@ -239,17 +212,12 @@ fn announce_blocked(prefs: &Preferences, libtorrent: &str) -> Option<String> {
     prefs.random_port.then(|| ANNOUNCE_RANDOM_PORT.to_string())
 }
 
-/// How listen mode treats a leftover non-zero `announce_port`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Leftover {
     Drift,
     Ignore,
 }
 
-/// `random_port` counts as drift in both modes: it reports `listen_port == 0`,
-/// where libtorrent binds an ephemeral port, so the NAT target is not fixed.
-/// In listen mode, with [`Leftover::Drift`], a non-zero `announce_port` other
-/// than the target is drift too, since trackers would be told that port instead.
 fn in_sync(prefs: &Preferences, mode: Mode, target: u16, leftover: Leftover) -> bool {
     let port_ok = match mode {
         Mode::Listen => {
@@ -261,13 +229,11 @@ fn in_sync(prefs: &Preferences, mode: Mode, target: u16, leftover: Leftover) -> 
     port_ok && !prefs.random_port
 }
 
-/// A non-zero `announce_port` that would make trackers hear something other
-/// than `listen_port`.
 fn leftover_announce_port(prefs: &Preferences, listen_port: u16) -> Option<u16> {
     prefs.announce_port.filter(|&a| a != 0 && a != listen_port)
 }
 
-#[orca_struct(eq)]
+#[orca::object(eq)]
 pub struct ListenPortStatus {
     pub mode: Mode,
     pub listen_port: u16,
@@ -291,7 +257,7 @@ pub struct ListenPortStatus {
     )]
     pub matches: Option<bool>,
     #[orca(
-        description = "Listen mode only: a non-zero `announce_port` that has no effect on this libtorrent but takes over once qBittorrent is upgraded. `matches` ignores it; `listen_port.sync --execute` clears it."
+        description = "Listen mode only: a non-zero `announce_port` that has no effect on this libtorrent but takes over once qBittorrent is upgraded. `matches` ignores it; `listen_port.sync` clears it."
     )]
     pub leftover_announce_port: Option<u16>,
 }
@@ -333,7 +299,7 @@ pub async fn status(
     })
 }
 
-#[orca_struct(eq)]
+#[orca::object(eq)]
 pub struct ListenPortSync {
     pub mode: Mode,
     pub target_port: u16,
@@ -345,7 +311,7 @@ pub struct ListenPortSync {
     #[orca(description = "False whenever `blocked` is set.")]
     pub in_sync: bool,
     #[orca(
-        description = "Why announce mode cannot converge: no `announce_port` preference, libtorrent before 2.0.11, or `random_port` on. A dry run reports it; `execute` fails with the same text."
+        description = "Why announce mode cannot converge: no `announce_port` preference, libtorrent before 2.0.11, or `random_port` on. A dry run reports it; an applied sync fails with the same text."
     )]
     pub blocked: Option<String>,
     #[orca(description = "True only when this call wrote the port; a dry run never does.")]
@@ -353,21 +319,19 @@ pub struct ListenPortSync {
     pub dry_run: bool,
 }
 
-pub async fn sync(ui: &WebUi, mode: Mode, target: u16, execute: bool) -> Result<ListenPortSync> {
+pub async fn sync(ui: &WebUi, mode: Mode, target: u16, dry_run: bool) -> Result<ListenPortSync> {
     let prefs = ui.preferences().await?;
     let blocked = match mode {
         Mode::Listen => None,
         Mode::Announce => announce_blocked(&prefs, &ui.libtorrent_version().await?),
     };
-    // Listen mode clears a leftover announce_port even where libtorrent ignores
-    // it today: it takes effect once qBittorrent is upgraded.
     let already = blocked.is_none() && in_sync(&prefs, mode, target, Leftover::Drift);
-    if execute {
+    if !dry_run {
         if let Some(reason) = &blocked {
             bail!("{reason}");
         }
     }
-    let changed = execute && !already;
+    let changed = !dry_run && !already;
     if changed {
         ui.set_port(mode, target, prefs.announce_port.is_some())
             .await?;
@@ -391,7 +355,7 @@ pub async fn sync(ui: &WebUi, mode: Mode, target: u16, execute: bool) -> Result<
         in_sync: already,
         blocked,
         changed,
-        dry_run: !execute,
+        dry_run,
     })
 }
 
@@ -457,8 +421,6 @@ mod tests {
         server
     }
 
-    /// Answers the first preferences read with `before`; the server's default
-    /// mock answers the re-read after the write.
     async fn first_read(server: &MockServer, before: Value) {
         Mock::given(method("GET"))
             .and(path("/api/v2/app/preferences"))
@@ -523,28 +485,28 @@ mod tests {
     async fn listen_dry_run_reports_drift_and_writes_nothing() {
         let server = server(prefs(6881, false, None)).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Listen, 51234, false).await.unwrap();
+        let s = sync(&ui, Mode::Listen, 51234, true).await.unwrap();
         assert!(!s.in_sync && !s.changed && s.dry_run);
         assert_eq!(s.listen_port, 6881);
         assert!(writes(&server).await.is_empty());
     }
 
     #[tokio::test]
-    async fn listen_execute_in_sync_writes_nothing() {
+    async fn listen_apply_in_sync_writes_nothing() {
         let server = server(prefs(51234, false, None)).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Listen, 51234, true).await.unwrap();
+        let s = sync(&ui, Mode::Listen, 51234, false).await.unwrap();
         assert!(s.in_sync && !s.changed && !s.dry_run);
         assert!(writes(&server).await.is_empty());
     }
 
     #[tokio::test]
-    async fn listen_execute_writes_port_and_verifies_it_took() {
+    async fn listen_apply_writes_port_and_verifies_it_took() {
         let server = server(prefs(51234, false, None)).await;
         first_read(&server, prefs(6881, false, None)).await;
         accept_writes(&server).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Listen, 51234, true).await.unwrap();
+        let s = sync(&ui, Mode::Listen, 51234, false).await.unwrap();
         assert!(!s.in_sync && s.changed && !s.dry_run);
         assert_eq!(s.listen_port, 6881);
         let w = writes(&server).await;
@@ -560,7 +522,7 @@ mod tests {
         first_read(&server, prefs(51234, false, Some(40000))).await;
         accept_writes(&server).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Listen, 51234, true).await.unwrap();
+        let s = sync(&ui, Mode::Listen, 51234, false).await.unwrap();
         assert!(!s.in_sync && s.changed);
         assert_eq!(s.announce_port, Some(40000));
         let w = writes(&server).await;
@@ -578,12 +540,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn listen_execute_turns_off_random_port() {
+    async fn listen_apply_turns_off_random_port() {
         let server = server(prefs(51234, false, None)).await;
         first_read(&server, prefs(0, true, None)).await;
         accept_writes(&server).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Listen, 51234, true).await.unwrap();
+        let s = sync(&ui, Mode::Listen, 51234, false).await.unwrap();
         assert!(!s.in_sync && s.changed && s.blocked.is_none());
         assert!(s.random_port);
         assert_eq!(s.listen_port, 0);
@@ -602,7 +564,7 @@ mod tests {
             .mount(&server)
             .await;
         let ui = login(&server).await;
-        let err = sync(&ui, Mode::Listen, 51234, true).await.unwrap_err();
+        let err = sync(&ui, Mode::Listen, 51234, false).await.unwrap_err();
         let msg = err.to_string();
         assert!(
             msg.contains("POST /api/v2/app/setPreferences: HTTP 500"),
@@ -633,11 +595,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn listen_execute_errors_when_the_write_does_not_take() {
+    async fn listen_apply_errors_when_the_write_does_not_take() {
         let server = server(prefs(6881, false, None)).await;
         accept_writes(&server).await;
         let ui = login(&server).await;
-        let err = sync(&ui, Mode::Listen, 51234, true).await.unwrap_err();
+        let err = sync(&ui, Mode::Listen, 51234, false).await.unwrap_err();
         assert!(
             err.to_string().contains("did not take Listen port 51234"),
             "{err}"
@@ -649,8 +611,8 @@ mod tests {
     async fn random_port_is_drift_even_when_announce_port_matches() {
         let server = server(prefs(0, true, Some(51234))).await;
         let ui = login(&server).await;
-        assert!(!sync(&ui, Mode::Listen, 51234, false).await.unwrap().in_sync);
-        let s = sync(&ui, Mode::Announce, 51234, false).await.unwrap();
+        assert!(!sync(&ui, Mode::Listen, 51234, true).await.unwrap().in_sync);
+        let s = sync(&ui, Mode::Announce, 51234, true).await.unwrap();
         assert!(!s.in_sync);
         assert!(s.blocked.is_some());
     }
@@ -659,7 +621,7 @@ mod tests {
     async fn announce_dry_run_reports_drift_and_writes_nothing() {
         let server = server(prefs(6881, false, Some(0))).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Announce, 51234, false).await.unwrap();
+        let s = sync(&ui, Mode::Announce, 51234, true).await.unwrap();
         assert!(!s.in_sync && !s.changed && s.dry_run);
         assert_eq!(s.announce_port, Some(0));
         assert!(writes(&server).await.is_empty());
@@ -669,18 +631,18 @@ mod tests {
     async fn announce_zero_reports_the_listen_port() {
         let server = server(prefs(6881, false, Some(0))).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Announce, 6881, true).await.unwrap();
+        let s = sync(&ui, Mode::Announce, 6881, false).await.unwrap();
         assert!(s.in_sync && !s.changed);
         assert!(writes(&server).await.is_empty());
     }
 
     #[tokio::test]
-    async fn announce_execute_writes_only_announce_port_and_verifies_it() {
+    async fn announce_apply_writes_only_announce_port_and_verifies_it() {
         let server = server(prefs(6881, false, Some(51234))).await;
         first_read(&server, prefs(6881, false, Some(0))).await;
         accept_writes(&server).await;
         let ui = login(&server).await;
-        let s = sync(&ui, Mode::Announce, 51234, true).await.unwrap();
+        let s = sync(&ui, Mode::Announce, 51234, false).await.unwrap();
         assert!(!s.in_sync && s.changed && !s.dry_run);
         let w = writes(&server).await;
         assert_eq!(w.len(), 1);
@@ -689,27 +651,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn announce_execute_errors_when_the_write_does_not_take() {
+    async fn announce_apply_errors_when_the_write_does_not_take() {
         let server = server(prefs(6881, false, Some(0))).await;
         accept_writes(&server).await;
         let ui = login(&server).await;
-        let err = sync(&ui, Mode::Announce, 51234, true).await.unwrap_err();
+        let err = sync(&ui, Mode::Announce, 51234, false).await.unwrap_err();
         assert!(
             err.to_string().contains("did not take Announce port 51234"),
             "{err}"
         );
     }
 
-    /// A dry run reports the refusal in `blocked` alongside the port data;
-    /// execute fails with the same text and writes nothing.
     async fn assert_announce_blocked(server: &MockServer, target: u16, want: &str) -> String {
         accept_writes(server).await;
         let ui = login(server).await;
-        let s = sync(&ui, Mode::Announce, target, false).await.unwrap();
+        let s = sync(&ui, Mode::Announce, target, true).await.unwrap();
         assert!(!s.in_sync && !s.changed && s.dry_run);
         let reason = s.blocked.expect("blocked");
         assert!(reason.contains(want), "{reason}");
-        let err = sync(&ui, Mode::Announce, target, true).await.unwrap_err();
+        let err = sync(&ui, Mode::Announce, target, false).await.unwrap_err();
         assert_eq!(err.to_string(), reason);
         assert!(writes(server).await.is_empty());
         reason
@@ -743,8 +703,6 @@ mod tests {
     #[tokio::test]
     async fn listen_clears_an_ineffective_announce_port_and_status_flags_it() {
         let server = server_lt(prefs(51234, false, Some(0)), "2.0.10.0").await;
-        // One stale read for status, one for sync; the re-read after the write
-        // gets the server default.
         for _ in 0..2 {
             first_read(&server, prefs(51234, false, Some(40000))).await;
         }
@@ -753,7 +711,7 @@ mod tests {
         let s = status(&ui, Mode::Listen, Some(51234)).await.unwrap();
         assert_eq!(s.matches, Some(true));
         assert_eq!(s.leftover_announce_port, Some(40000));
-        let s = sync(&ui, Mode::Listen, 51234, true).await.unwrap();
+        let s = sync(&ui, Mode::Listen, 51234, false).await.unwrap();
         assert!(!s.in_sync && s.changed && s.blocked.is_none());
         let w = writes(&server).await;
         assert_eq!(w.len(), 1);
