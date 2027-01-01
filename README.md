@@ -82,14 +82,14 @@ orca service.backup qbittorrent      # location-agnostic backup (tar; PBS on Pro
 orca service.configure qbittorrent   # apply config via the upstream API
 ```
 
-plus WebUI tools against a registered endpoint (`qbittorrent.create`):
+plus the core `download` seam (queue, categories, paths) and listen-port tools against a qbittorrent instance:
 
 ```sh
 orca opnsense.pia.forwarded_port --name gw                           # -> {"port": 51234, ...}
 orca qbittorrent.listen_port.status --name dl --expected-port 51234
-orca qbittorrent.listen_port.sync --name dl --port 51234            # dry run: reports drift
-orca qbittorrent.listen_port.sync --name dl --port 51234 --execute
-orca qbittorrent.listen_port.sync --name dl --mode listen --port-file /gluetun/forwarded_port --execute
+orca qbittorrent.listen_port.sync --name dl --port 51234 --dry-run   # reports drift
+orca qbittorrent.listen_port.sync --name dl --port 51234
+orca qbittorrent.listen_port.sync --name dl --mode listen --port-file /gluetun/forwarded_port
 ```
 
 `listen_port.sync` has two modes. It writes only on drift and treats `random_port`
